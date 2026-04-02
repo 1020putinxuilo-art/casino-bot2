@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ULTRA CASINO</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+  <style>
+    body {
+      margin: 0; padding: 0;
+      background: radial-gradient(circle at center, #1a0033, #0a001f);
+      color: #fff;
+      font-family: 'Segoe UI', Arial, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+    }
+    .overlay {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      z-index: 10; padding: 20px; box-sizing: border-box;
+      display: flex; flex-direction: column; align-items: center;
+    }
+    .title {
+      font-size: 2.8em; font-weight: bold;
+      background: linear-gradient(90deg, #ffd700, #ff00aa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 0 30px rgba(255, 215, 0, 0.5);
+      margin: 10px 0 5px;
+    }
+    .balance {
+      font-size: 1.7em; color: #00ffcc; margin-bottom: 30px;
+      text-shadow: 0 0 15px #00ffcc;
+    }
+    .game-btn {
+      background: linear-gradient(135deg, #ffd700, #ffaa00);
+      color: #000; font-weight: bold;
+      border: none; padding: 16px 40px;
+      font-size: 18px; border-radius: 50px;
+      margin: 12px; cursor: pointer;
+      box-shadow: 0 8px 25px rgba(255, 215, 0, 0.4);
+      transition: all 0.3s ease;
+      width: 280px;
+    }
+    .game-btn:hover {
+      transform: translateY(-4px) scale(1.05);
+      box-shadow: 0 12px 35px rgba(255, 215, 0, 0.6);
+    }
+    .close-btn {
+      background: #333; color: #fff;
+      margin-top: 40px;
+    }
+  </style>
+</head>
+<body>
+  <div class="overlay">
+    <h1 class="title">🎰 ULTRA CASINO</h1>
+    <div class="balance">💰 Баланс: <span id="balance">5000</span>$</div>
+   
+    <button class="game-btn" data-game="blackjack">🃏 Блэкджек</button>
+    <button class="game-btn" data-game="roulette">🎡 Рулетка</button>
+    <button class="game-btn" data-game="slots">🎰 Слоты</button>
+    <button class="game-btn" data-action="add_balance">💵 Пополнить баланс</button>
+   
+    <button class="game-btn close-btn" onclick="Telegram.WebApp.close()">
+      ❌ Закрыть
+    </button>
+  </div>
+
+  <script>
+    const tg = window.Telegram.WebApp;
+    tg.ready();
+    tg.expand();
+
+    let selectedGame = null;
+    let currentBalance = 5000;
+
+    // Обновление баланса из бота
+    function updateBalance(newBalance) {
+      currentBalance = newBalance;
+      document.getElementById('balance').textContent = newBalance;
+    }
+
+    // Отправка данных в бот
+    function sendToBot(data) {
+      tg.sendData(JSON.stringify(data));
+    }
+
+    // Обработка нажатия на кнопки игр
+    document.querySelectorAll('.game-btn[data-game]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectedGame = btn.getAttribute('data-game');
+        
+        const gameNames = {
+          blackjack: "Запустить Блэкджек",
+          roulette: "Открыть Рулетку",
+          slots: "Запустить Слоты"
+        };
+
+        tg.MainButton.setText(gameNames[selectedGame] || "Играть");
+        tg.MainButton.show();
+        tg.MainButton.enable();
+      });
+    });
+
+    // Кнопка "Пополнить баланс"
+    document.querySelector('.game-btn[data-action="add_balance"]').addEventListener('click', () => {
+      const amount = prompt("Введите сумму пополнения ($):", "1000");
+      if (amount && !isNaN(amount) && parseInt(amount) > 0) {
+        sendToBot({
+          action: "add_balance",
+          amount: parseInt(amount)
+        });
+      } else if (amount) {
+        tg.showAlert("Введите корректную сумму!");
+      }
+    });
+
+    // Нажатие на MainButton (Telegram кнопка снизу)
+    tg.MainButton.onClick(() => {
+      if (!selectedGame) {
+        tg.showAlert("Сначала выберите игру!");
+        return;
+      }
+
+      sendToBot({
+        action: "open_game",
+        game: selectedGame
+      });
+
+      // Можно закрыть Mini App после отправки (по желанию)
+      // tg.close();
+    });
+
+    // Получаем данные обратно от бота (если бот пришлёт обновление баланса)
+    tg.onEvent('mainButtonClicked', () => {}); // заглушка
+
+    // Инициализация 3D сцены
+    let scene, camera, renderer, card;
+    function init3D() {
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setClearColor(0x0a001f);
+      document.body.appendChild(renderer.domElement);
+
+      const geometry = new THREE.PlaneGeometry(5, 7);
+      const material = new THREE.MeshPhongMaterial({
+        color: 0xffd700,
+        shininess: 100,
+        side: THREE.DoubleSide
+      });
+      card = new THREE.Mesh(geometry, material);
+      scene.add(card);
+
+      const light = new THREE.PointLight(0xffffff, 1.5);
+      light.position.set(10, 10, 20);
+      scene.add(light);
+
+      camera.position.z = 9;
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (card) {
+        card.rotation.y += 0.006;
+        card.rotation.x = Math.sin(Date.now() / 1500) * 0.08;
+      }
+      renderer.render(scene, camera);
+    }
+
+    init3D();
+    animate();
+
+    // Адаптация под изменение размера экрана
+    window.addEventListener('resize', () => {
+      if (camera && renderer) {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      }
+    });
+
+    // Показываем приветствие
+    const user = tg.initDataUnsafe.user || {};
+    tg.MainButton.setText("Выберите игру");
+    tg.MainButton.show();
+  </script>
+</body>
+</html>
